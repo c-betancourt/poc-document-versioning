@@ -7,8 +7,7 @@ export class DocumentVersionService {
   private documentRepo = AppDataSource.getRepository(DocumentEntity);
 
   /**
-   * Crear una nueva versión de documento
-   * @param input Datos necesarios para crear la versión del documento
+   * Crea una nueva versión asociada a un documento
    */
   async createVersion(input: {
     documentId: string;
@@ -22,14 +21,22 @@ export class DocumentVersionService {
   }) {
     const document = await this.documentRepo.findOne({
       where: { id: input.documentId },
+      relations: ['versions'],
     });
 
     if (!document) {
       throw new Error('Document not found');
     }
 
-    const version = this.repo.create({
+    // calcular siguiente versión
+    const nextVersion =
+      document.versions?.length > 0
+        ? Math.max(...document.versions.map(v => v.version_number)) + 1
+        : 1;
+
+    const entity = this.repo.create({
       document,
+      version_number: nextVersion,
       filename: input.filename,
       mime_type: input.mimeType,
       size: input.size,
@@ -40,67 +47,16 @@ export class DocumentVersionService {
       comment: input.comment,
     });
 
-    return this.repo.save(version);
+    return this.repo.save(entity);
   }
 
   /**
-   * Cambiar el estado de una versión del documento
-   * @param input Contiene el ID de la versión, el nuevo estado y el ID del usuario
-   */
-  async changeStatus(input: {
-    versionId: string;
-    newStatus: string;
-    userId: string;
-  }) {
-    const version = await this.repo.findOne({
-      where: { id: input.versionId },
-    });
-
-    if (!version) {
-      throw new Error('Version not found');
-    }
-
-    version.status = input.newStatus;
-
-    return this.repo.save(version);
-  }
-
-  /**
-   * Subir un archivo asociado a una versión del documento
-   * @param fileData Datos del archivo para ser subido
-   */
-  public async uploadFile(fileData: {
-    filename: string;
-    mimeType: string;
-    size: number;
-    storagePath: string;
-    checksum: string;
-  }) {
-    try {
-      // Implementa la lógica para manejar la subida del archivo
-      // Esto puede involucrar el uso de algún servicio de almacenamiento (como S3 o almacenamiento local)
-      
-      // Ejemplo simple de retorno de los datos para ilustrar
-      return { message: 'File uploaded successfully', fileData };
-    } catch (error: any) {
-      // Asegurarse de que el error tenga el tipo adecuado
-      throw new Error(`File upload failed: ${error.message}`);
-    }
-  }
-
-  /**
-   * Buscar una versión del documento por su ID
-   * @param id El ID de la versión del documento a buscar
+   * Obtener una versión por ID
    */
   async findById(id: string) {
-    const version = await this.repo.findOne({
+    return this.repo.findOne({
       where: { id },
+      relations: ['document'],
     });
-
-    if (!version) {
-      throw new Error('Version not found');
-    }
-
-    return version;
   }
 }

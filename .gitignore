@@ -1,8 +1,21 @@
+# dependencias
 node_modules/
+
+# compilados
 dist/
+
+# entorno
 .env
 
+# uploads temporales
 uploads/
-storage/
 
+# archivos locales
+*.log
+
+# SO
+.DS_Store
+Thumbs.db
+
+# árboles generados
 tree*.txt

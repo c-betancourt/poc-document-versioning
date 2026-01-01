@@ -6,46 +6,38 @@ import dotenv from 'dotenv';
 import { AppDataSource } from './config/data-source';
 import documentRoutes from './modules/documents/routes';
 
-/**
- * Cargar variables de entorno ANTES de cualquier uso
- */
 dotenv.config({
   path: path.resolve(process.cwd(), '.env'),
 });
 
 export const app = express();
 
-/**
- * Middlewares base
- */
+/* Middlewares */
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-/**
- * Archivos estáticos (uploads / public)
- */
-app.use('/public', express.static(path.resolve(process.cwd(), 'public')));
+/* Servir archivos estáticos */
+app.use(express.static(path.resolve(process.cwd(), 'public')));
 app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
 
-/**
- * Health check
- */
+/* Página principal */
+app.get('/', (_req, res) => {
+  res.sendFile(path.resolve(process.cwd(), 'public', 'index.html'));
+});
+
+/* Health */
 app.get('/health', (_req, res) => {
-  res.status(200).json({
+  res.json({
     status: 'ok',
     service: 'document-versioning-api',
     timestamp: new Date().toISOString(),
   });
 });
 
-/**
- * Rutas principales
- */
+/* API */
 app.use('/api', documentRoutes);
 
-/**
- * Inicialización de base de datos
- */
+/* DB init */
 export async function initApp(): Promise<void> {
   if (!AppDataSource.isInitialized) {
     await AppDataSource.initialize();

@@ -2,102 +2,77 @@ import { Request, Response } from 'express';
 import multer from 'multer';
 import { DocumentVersionService } from '../services/document-version.service';
 
-export class DocumentVersionController {
-  private documentVersionService: DocumentVersionService;
+const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000001';
+
+/**
+ * Configuración de almacenamiento
+ */
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    cb(null, 'uploads/');
+  },
+  filename: (_req, file, cb) => {
+    cb(null, file.originalname);
+  },
+});
+
+const upload = multer({ storage });
+
+export default class DocumentVersionController {
+  private service: DocumentVersionService;
 
   constructor() {
-    this.documentVersionService = new DocumentVersionService();
+    this.service = new DocumentVersionService();
   }
 
-  // ─────────────────────────────────────────────
-  // Multer config
-  // ─────────────────────────────────────────────
-  private storage = multer.diskStorage({
-    destination: (_req, _file, cb) => {
-      cb(null, 'uploads/');
-    },
-    filename: (_req, file, cb) => {
-      cb(null, file.originalname);
-    },
-  });
+  /** Middleware de subida */
+  public uploadMiddleware = upload.single('file');
 
-  public upload = multer({ storage: this.storage });
-
-  // ─────────────────────────────────────────────
-  // GET /documents/:id
-  // ─────────────────────────────────────────────
-  public findById = async (req: Request, res: Response): Promise<void> => {
+  /** Obtener versión por ID */
+  public findById = async (req: Request, res: Response): Promise<Response> => {
     try {
       const { id } = req.params;
 
-      const version = await this.documentVersionService.findById(id);
+      const version = await this.service.findById(id);
 
-      res.json(version);
-    } catch (error: any) {
-      res.status(404).json({
-        message: error.message ?? 'Document version not found',
-      });
-    }
-  };
-
-  // ─────────────────────────────────────────────
-  // POST /documents/:id/versions
-  // ─────────────────────────────────────────────
-  public createVersion = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const {
-        documentId,
-        filename,
-        mimeType,
-        size,
-        storagePath,
-        checksum,
-        comment,
-      } = req.body;
-
-      const createdBy = 'system'; // luego lo conectamos con auth
-
-      const version = await this.documentVersionService.createVersion({
-        documentId,
-        filename,
-        mimeType,
-        size,
-        storagePath,
-        checksum,
-        createdBy,
-        comment,
-      });
-
-      res.status(201).json(version);
-    } catch (error: any) {
-      res.status(400).json({
-        message: error.message,
-      });
-    }
-  };
-
-  // ─────────────────────────────────────────────
-  // POST /documents/:id/versions/upload
-  // ─────────────────────────────────────────────
-  public uploadFile = async (req: Request, res: Response): Promise<void> => {
-    try {
-      if (!req.file) {
-        res.status(400).json({ message: 'No file uploaded' });
-        return;
+      if (!version) {
+        return res.status(404).json({ message: 'Version not found' });
       }
 
-      const result = await this.documentVersionService.uploadFile({
+      return res.json(version);
+    } catch (error: any) {
+      return res.status(500).json({
+        message: error.message ?? 'Internal server error',
+      });
+    }
+  };
+
+  /** Crear versión + subir archivo */
+  public uploadFile = async (req: Request, res: Response): Promise<Response> => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: 'No file uploaded' });
+      }
+
+      const { id } = req.params;
+
+      const version = await this.service.createVersion({
+        documentId: id,
         filename: req.file.originalname,
         mimeType: req.file.mimetype,
         size: req.file.size,
-        storagePath: `/uploads/${req.file.filename}`,
+        storagePath: req.file.path,
         checksum: 'pending',
+        createdBy: SYSTEM_USER_ID,
       });
 
-      res.json(result);
+      return res.status(201).json({
+        message: 'File uploaded successfully',
+        fileData: version,
+      });
     } catch (error: any) {
-      res.status(500).json({
-        message: error.message,
+      return res.status(500).json({
+        message: error.message ?? 'Internal server error',
       });
     }
   };

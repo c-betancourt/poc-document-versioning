@@ -2,128 +2,85 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <title>Document Versioning – Test Console</title>
+  <title>Prueba de versionado de documentos</title>
   <style>
     body {
-      font-family: system-ui, sans-serif;
-      background: #f4f6f9;
-      padding: 40px;
-      max-width: 900px;
-      margin: auto;
+      font-family: Arial, sans-serif;
+      max-width: 700px;
+      margin: 40px auto;
     }
 
-    h1 {
-      margin-bottom: 10px;
+    label {
+      font-weight: bold;
     }
 
-    section {
-      background: white;
-      padding: 16px;
-      margin-bottom: 20px;
-      border-radius: 6px;
-      box-shadow: 0 0 6px rgba(0,0,0,0.1);
-    }
-
-    button {
-      padding: 8px 14px;
+    input, button {
       margin-top: 8px;
-      cursor: pointer;
-    }
-
-    input {
-      padding: 6px;
-      width: 300px;
-      margin-top: 6px;
+      margin-bottom: 20px;
+      padding: 8px;
+      width: 100%;
     }
 
     pre {
-      background: #111;
-      color: #00ff88;
+      background: #f4f4f4;
       padding: 12px;
+      border-radius: 6px;
       overflow-x: auto;
-      border-radius: 4px;
-      margin-top: 10px;
     }
   </style>
 </head>
 <body>
 
-<h1>🧪 Document Versioning – Test Console</h1>
+  <h1>📄 Prueba de carga y versionado</h1>
 
-<section>
-  <h2>1️⃣ Health check</h2>
-  <button onclick="checkHealth()">Probar /health</button>
-  <pre id="healthOut"></pre>
-</section>
+  <label>ID del documento</label>
+  <input id="documentId" placeholder="UUID del documento" />
 
-<section>
-  <h2>2️⃣ Obtener versión por ID</h2>
-  <input id="versionId" placeholder="ID de versión" />
-  <br />
-  <button onclick="getVersion()">Consultar</button>
-  <pre id="getOut"></pre>
-</section>
-
-<section>
-  <h2>3️⃣ Subir archivo</h2>
+  <label>Archivo</label>
   <input type="file" id="fileInput" />
-  <br />
+
   <button onclick="uploadFile()">Subir archivo</button>
-  <pre id="uploadOut"></pre>
-</section>
 
-<script>
-  async function checkHealth() {
-    const res = await fetch('/health');
-    const json = await res.json();
-    document.getElementById('healthOut').textContent =
-      JSON.stringify(json, null, 2);
-  }
+  <h3>Respuesta del servidor</h3>
+  <pre id="result">Esperando...</pre>
 
-  async function getVersion() {
-    const id = document.getElementById('versionId').value;
-    if (!id) {
-      alert('Escribe un ID');
-      return;
+  <script>
+    async function uploadFile() {
+      const documentId = document.getElementById("documentId").value;
+      const fileInput = document.getElementById("fileInput");
+
+      if (!documentId) {
+        alert("Debes ingresar un documentId");
+        return;
+      }
+
+      if (!fileInput.files.length) {
+        alert("Selecciona un archivo");
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("file", fileInput.files[0]);
+
+      try {
+        const response = await fetch(
+          `/api/documents/${documentId}/versions/upload`,
+          {
+            method: "POST",
+            body: formData
+          }
+        );
+
+        const data = await response.json();
+        document.getElementById("result").textContent =
+          JSON.stringify(data, null, 2);
+
+      } catch (err) {
+        document.getElementById("result").textContent =
+          "Error: " + err.message;
+      }
     }
-
-    const res = await fetch(`/api/documents/${id}`);
-    const text = await res.text();
-
-    try {
-      document.getElementById('getOut').textContent =
-        JSON.stringify(JSON.parse(text), null, 2);
-    } catch {
-      document.getElementById('getOut').textContent = text;
-    }
-  }
-
-  async function uploadFile() {
-    const input = document.getElementById('fileInput');
-
-    if (!input.files.length) {
-      alert('Selecciona un archivo');
-      return;
-    }
-
-    const formData = new FormData();
-    formData.append('file', input.files[0]);
-
-    const res = await fetch('/api/documents/123/versions/upload', {
-      method: 'POST',
-      body: formData
-    });
-
-    const text = await res.text();
-
-    try {
-      document.getElementById('uploadOut').textContent =
-        JSON.stringify(JSON.parse(text), null, 2);
-    } catch {
-      document.getElementById('uploadOut').textContent = text;
-    }
-  }
-</script>
+  </script>
 
 </body>
 </html>
